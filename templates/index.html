@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>有声书生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#fdf4ff',
+                            100: '#fae8ff',
+                            200: '#f5d0fe',
+                            300: '#f0abfc',
+                            400: '#e879f9',
+                            500: '#d946ef',
+                            600: '#c026d3',
+                            700: '#a21caf',
+                            800: '#86198f',
+                            900: '#701a75',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(217, 70, 239, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(217, 70, 239, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(217, 70, 239, 0); }
+        }
+        
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        .animate-slide-in {
+            animation: slideIn 0.3s ease-out forwards;
+        }
+        
+        /* Voice card selection */
+        .voice-card {
+            transition: all 0.2s ease-out;
+        }
+        .voice-card:hover {
+            transform: translateY(-2px);
+        }
+        .voice-card.selected {
+            border-color: #d946ef;
+            background: linear-gradient(135deg, #fdf4ff 0%, #fae8ff 100%);
+            box-shadow: 0 4px 20px rgba(217, 70, 239, 0.15);
+        }
+        
+        /* Style tag */
+        .style-tag {
+            transition: all 0.15s ease-out;
+        }
+        .style-tag:hover {
+            transform: scale(1.02);
+        }
+        .style-tag.selected {
+            background: linear-gradient(135deg, #d946ef 0%, #c026d3 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(217, 70, 239, 0.3);
+        }
+        
+        /* Upload area */
+        .upload-area {
+            transition: all 0.3s ease-out;
+        }
+        .upload-area:hover {
+            border-color: #d946ef;
+            background: #fdf4ff;
+        }
+        .upload-area.dragover {
+            border-color: #d946ef;
+            background: #fae8ff;
+            transform: scale(1.01);
+        }
+        
+        /* Generate button */
+        .generate-btn {
+            background: linear-gradient(135deg, #d946ef 0%, #a21caf 100%);
+            transition: all 0.2s ease-out;
+        }
+        .generate-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(217, 70, 239, 0.4);
+        }
+        .generate-btn:active:not(:disabled) {
+            transform: translateY(0) scale(0.98);
+        }
+        .generate-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        /* Progress bar */
+        .progress-fill {
+            background: linear-gradient(90deg, #d946ef 0%, #c026d3 100%);
+            transition: width 0.3s ease-out;
+        }
+        
+        /* Range slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: linear-gradient(135deg, #d946ef 0%, #c026d3 100%);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s ease-out;
+            box-shadow: 0 2px 8px rgba(217, 70, 239, 0.3);
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        
+        /* Tab buttons */
+        .tab-btn {
+            transition: all 0.2s ease-out;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #d946ef 0%, #c026d3 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(217, 70, 239, 0.3);
+        }
+        
+        /* Glass effect for cards */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        
+        /* Result section */
+        .result-section {
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            border: 1px solid #86efac;
+        }
+        
+        /* Error section */
+        .error-section {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+            border: 1px solid #fca5a5;
+        }
+
+        /* Audio player custom */
+        audio::-webkit-media-controls-panel {
+            background: white;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans">
+    <!-- Header -->
+    <header class="sticky top-0 z-50 glass-card border-b border-slate-200/50">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-lg shadow-primary-500/30">
+                        <i data-lucide="book-open" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-900">有声书生成器</h1>
+                        <p class="text-xs text-slate-500">将文字变成声音，让阅读更自由</p>
+                    </div>
+                </div>
+                <a href="https://github.com" target="_blank" class="p-2 rounded-lg hover:bg-slate-100 transition-colors">
+                    <i data-lucide="github" class="w-5 h-5 text-slate-600"></i>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Step 1: Input Text -->
+        <section class="mb-8 animate-fade-in" style="animation-delay: 0.1s;">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white text-sm font-bold shadow-md shadow-primary-500/20">1</div>
+                <h2 class="text-lg font-semibold text-slate-800">输入文本</h2>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <!-- Tabs -->
+                <div class="flex gap-2 mb-4">
+                    <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2" onclick="switchTab('text')">
+                        <i data-lucide="type" class="w-4 h-4"></i>
+                        直接输入
+                    </button>
+                    <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 flex items-center gap-2" onclick="switchTab('upload')">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        上传文件
+                    </button>
+                </div>
+                
+                <!-- Text Input -->
+                <div id="text-tab" class="tab-content">
+                    <div class="relative">
+                        <textarea 
+                            id="text-input" 
+                            class="w-full h-48 p-4 rounded-xl border border-slate-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none resize-none text-slate-700 text-sm leading-relaxed transition-all"
+                            placeholder="在这里粘贴或输入你想听的内容..."
+                            oninput="updateCharCount()"
+                        ></textarea>
+                        <div class="absolute bottom-3 right-3 text-xs text-slate-400 bg-white/80 px-2 py-1 rounded-md">
+                            <span id="char-count">0</span> 字
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Upload Area -->
+                <div id="upload-tab" class="tab-content hidden">
+                    <div 
+                        class="upload-area border-2 border-dashed border-slate-300 rounded-xl p-10 text-center cursor-pointer"
+                        id="upload-area"
+                        onclick="document.getElementById('file-input').click()"
+                    >
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary-100 to-primary-50 flex items-center justify-center">
+                            <i data-lucide="file-text" class="w-8 h-8 text-primary-500"></i>
+                        </div>
+                        <p class="text-slate-700 font-medium mb-1">点击或拖拽上传文本文件</p>
+                        <p class="text-slate-400 text-sm">支持 .txt 格式，最大 50MB</p>
+                    </div>
+                    <input type="file" id="file-input" accept=".txt" class="hidden" onchange="handleFileUpload(this)">
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 2: Voice Selection -->
+        <section class="mb-8 animate-fade-in" style="animation-delay: 0.2s;">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white text-sm font-bold shadow-md shadow-primary-500/20">2</div>
+                <h2 class="text-lg font-semibold text-slate-800">选择声音</h2>
+            </div>
+            
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="voice-cards">
+                <!-- Voice cards will be generated by JS -->
+            </div>
+        </section>
+
+        <!-- Step 3: Style Selection -->
+        <section class="mb-8 animate-fade-in" style="animation-delay: 0.3s;">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white text-sm font-bold shadow-md shadow-primary-500/20">3</div>
+                <h2 class="text-lg font-semibold text-slate-800">感情风格</h2>
+            </div>
+            
+            <div class="flex flex-wrap gap-2" id="style-tags">
+                <!-- Style tags will be generated by JS -->
+            </div>
+        </section>
+
+        <!-- Step 4: Advanced Settings -->
+        <section class="mb-8 animate-fade-in" style="animation-delay: 0.4s;">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white text-sm font-bold shadow-md shadow-primary-500/20">4</div>
+                <h2 class="text-lg font-semibold text-slate-800">高级设置</h2>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Rate Slider -->
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <label class="text-sm font-medium text-slate-700 flex items-center gap-2">
+                                <i data-lucide="gauge" class="w-4 h-4 text-slate-400"></i>
+                                语速
+                            </label>
+                            <span class="text-sm font-semibold text-primary-600" id="rate-value">0%</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs text-slate-400">慢</span>
+                            <input 
+                                type="range" 
+                                id="rate-slider" 
+                                min="-50" 
+                                max="50" 
+                                value="0" 
+                                class="flex-1"
+                                oninput="updateSliderValue('rate', this.value)"
+                            >
+                            <span class="text-xs text-slate-400">快</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Pitch Slider -->
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <label class="text-sm font-medium text-slate-700 flex items-center gap-2">
+                                <i data-lucide="music" class="w-4 h-4 text-slate-400"></i>
+                                音调
+                            </label>
+                            <span class="text-sm font-semibold text-primary-600" id="pitch-value">0Hz</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs text-slate-400">低</span>
+                            <input 
+                                type="range" 
+                                id="pitch-slider" 
+                                min="-50" 
+                                max="50" 
+                                value="0" 
+                                class="flex-1"
+                                oninput="updateSliderValue('pitch', this.value)"
+                            >
+                            <span class="text-xs text-slate-400">高</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Generate Button -->
+        <button 
+            id="generate-btn" 
+            class="generate-btn w-full py-4 rounded-xl text-white font-semibold text-lg flex items-center justify-center gap-2 shadow-lg shadow-primary-500/30"
+            onclick="generateAudio()"
+        >
+            <i data-lucide="mic" class="w-5 h-5"></i>
+            开始生成有声书
+        </button>
+
+        <!-- Progress Section -->
+        <div id="progress-section" class="hidden mt-6 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-sm font-medium text-slate-700">生成进度</span>
+                <span class="text-sm font-semibold text-primary-600" id="progress-text">准备中...</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="progress-fill h-full rounded-full" id="progress-fill" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Result Section -->
+        <div id="result-section" class="hidden mt-6 result-section rounded-2xl p-6">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+                    <i data-lucide="check" class="w-4 h-4 text-white"></i>
+                </div>
+                <span class="font-semibold text-green-800">有声书生成完成！</span>
+            </div>
+            <audio id="audio-player" class="w-full mb-4 rounded-lg" controls></audio>
+            <button 
+                onclick="downloadAudio()" 
+                class="w-full py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-medium flex items-center justify-center gap-2 transition-colors"
+            >
+                <i data-lucide="download" class="w-4 h-4"></i>
+                下载 MP3
+            </button>
+        </div>
+
+        <!-- Error Section -->
+        <div id="error-section" class="hidden mt-6 error-section rounded-2xl p-6">
+            <div class="flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-5 h-5 text-red-500"></i>
+                <span id="error-message" class="text-red-700 font-medium"></span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 mt-12 py-6">
+        <div class="max-w-5xl mx-auto px-4 text-center text-sm text-slate-400">
+            <p>使用 Edge TTS 技术 · 支持多种中文语音</p>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        let selectedVoice = 'xiaoxiao';
+        let selectedStyle = 'general';
+        let currentTaskId = null;
+
+        // Voice configuration
+        const voices = {
+            "xiaoxiao": {"name": "晓晓", "gender": "女声", "style": "温柔自然", "icon": "sparkles", "styles": ["general", "assistant", "chat", "customerservice", "narration-professional", "newscast"]},
+            "xiaoyi": {"name": "晓伊", "gender": "女声", "style": "活泼轻快", "icon": "zap", "styles": ["general", "assistant"]},
+            "yunjian": {"name": "云健", "gender": "男声", "style": "沉稳大气", "icon": "shield", "styles": ["general", "narration-professional"]},
+            "yunxi": {"name": "云希", "gender": "男声", "style": "年轻活力", "icon": "sun", "styles": ["general", "assistant", "narration-relaxed"]},
+            "xiaochen": {"name": "晓晨", "gender": "女声", "style": "成熟知性", "icon": "crown", "styles": ["general"]},
+            "xiaohan": {"name": "晓涵", "gender": "女声", "style": "知性优雅", "icon": "star", "styles": ["general", "assistant"]}
+        };
+
+        const styleDescriptions = {
+            "general": "通用",
+            "assistant": "助手",
+            "chat": "聊天",
+            "customerservice": "客服",
+            "narration-professional": "专业讲述",
+            "narration-relaxed": "轻松讲述",
+            "newscast": "新闻播报"
+        };
+
+        // Initialize
+        function init() {
+            renderVoiceCards();
+            renderStyleTags();
+        }
+
+        // Render voice cards
+        function renderVoiceCards() {
+            const container = document.getElementById('voice-cards');
+            container.innerHTML = Object.entries(voices).map(([key, voice]) => `
+                <div class="voice-card ${key === selectedVoice ? 'selected' : ''} bg-white rounded-xl border-2 border-slate-200 p-4 cursor-pointer" onclick="selectVoice('${key}')">
+                    <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-gradient-to-br from-primary-100 to-primary-50 flex items-center justify-center">
+                        <i data-lucide="${voice.icon}" class="w-5 h-5 text-primary-500"></i>
+                    </div>
+                    <div class="text-center">
+                        <div class="font-semibold text-slate-800 text-sm">${voice.name}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">${voice.gender}</div>
+                        <div class="text-xs text-primary-600 mt-1">${voice.style}</div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // Render style tags
+        function renderStyleTags() {
+            const container = document.getElementById('style-tags');
+            const availableStyles = voices[selectedVoice].styles;
+            container.innerHTML = availableStyles.map(style => `
+                <span class="style-tag ${style === selectedStyle ? 'selected' : ''} px-4 py-2 rounded-full text-sm font-medium bg-slate-100 text-slate-600 cursor-pointer" onclick="selectStyle('${style}')">
+                    ${styleDescriptions[style] || style}
+                </span>
+            `).join('');
+        }
+
+        // Select voice
+        function selectVoice(key) {
+            selectedVoice = key;
+            selectedStyle = 'general';
+            renderVoiceCards();
+            renderStyleTags();
+        }
+
+        // Select style
+        function selectStyle(style) {
+            selectedStyle = style;
+            renderStyleTags();
+        }
+
+        // Switch tab
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(t => {
+                t.classList.remove('active');
+                t.classList.add('text-slate-600', 'hover:bg-slate-100');
+            });
+            event.target.classList.add('active');
+            event.target.classList.remove('text-slate-600', 'hover:bg-slate-100');
+            
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.getElementById(tab + '-tab').classList.remove('hidden');
+        }
+
+        // Update char count
+        function updateCharCount() {
+            const text = document.getElementById('text-input').value;
+            document.getElementById('char-count').textContent = text.length;
+        }
+
+        // Update slider value
+        function updateSliderValue(type, value) {
+            const suffix = type === 'rate' ? '%' : 'Hz';
+            const displayValue = (value > 0 ? '+' : '') + value + suffix;
+            document.getElementById(type + '-value').textContent = displayValue;
+        }
+
+        // Handle file upload
+        async function handleFileUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    document.getElementById('text-input').value = data.text;
+                    updateCharCount();
+                    switchTab('text');
+                }
+            } catch (error) {
+                showError('上传失败: ' + error.message);
+            }
+        }
+
+        // Generate audio
+        async function generateAudio() {
+            const text = document.getElementById('text-input').value.trim();
+
+            if (!text) {
+                showError('请输入文本内容');
+                return;
+            }
+
+            const rateValue = document.getElementById('rate-slider').value;
+            const pitchValue = document.getElementById('pitch-slider').value;
+
+            const btn = document.getElementById('generate-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> 生成中...';
+            lucide.createIcons();
+
+            hideError();
+            document.getElementById('result-section').classList.add('hidden');
+            document.getElementById('progress-section').classList.remove('hidden');
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        text: text,
+                        voice: selectedVoice,
+                        style: selectedStyle,
+                        rate: (rateValue >= 0 ? '+' : '') + rateValue + '%',
+                        pitch: (pitchValue >= 0 ? '+' : '') + pitchValue + 'Hz'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                currentTaskId = data.task_id;
+                pollStatus();
+
+            } catch (error) {
+                showError(error.message);
+                resetButton();
+            }
+        }
+
+        // Poll status
+        async function pollStatus() {
+            if (!currentTaskId) return;
+
+            try {
+                const response = await fetch(`/api/status/${currentTaskId}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                updateProgress(data.progress, data.status);
+
+                if (data.status === 'completed') {
+                    showResult(currentTaskId);
+                    resetButton();
+                } else if (data.status === 'failed') {
+                    throw new Error(data.error || '生成失败');
+                } else {
+                    setTimeout(pollStatus, 1000);
+                }
+
+            } catch (error) {
+                showError(error.message);
+                resetButton();
+            }
+        }
+
+        // Update progress
+        function updateProgress(progress, status) {
+            document.getElementById('progress-fill').style.width = progress + '%';
+
+            const statusText = {
+                'pending': '准备中...',
+                'processing': `生成中 ${progress}%`
+            };
+
+            document.getElementById('progress-text').textContent = statusText[status] || status;
+        }
+
+        // Show result
+        function showResult(taskId) {
+            document.getElementById('progress-section').classList.add('hidden');
+            document.getElementById('result-section').classList.remove('hidden');
+            document.getElementById('result-section').classList.add('animate-fade-in');
+
+            const audioPlayer = document.getElementById('audio-player');
+            audioPlayer.src = `/api/download/${taskId}`;
+        }
+
+        // Download audio
+        function downloadAudio() {
+            if (!currentTaskId) return;
+            window.location.href = `/api/download/${currentTaskId}`;
+        }
+
+        // Show error
+        function showError(message) {
+            document.getElementById('error-message').textContent = message;
+            document.getElementById('error-section').classList.remove('hidden');
+            document.getElementById('error-section').classList.add('animate-fade-in');
+            document.getElementById('progress-section').classList.add('hidden');
+        }
+
+        // Hide error
+        function hideError() {
+            document.getElementById('error-section').classList.add('hidden');
+        }
+
+        // Reset button
+        function resetButton() {
+            const btn = document.getElementById('generate-btn');
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="mic" class="w-5 h-5"></i> 开始生成有声书';
+            lucide.createIcons();
+        }
+
+        // Drag and drop
+        const uploadArea = document.getElementById('upload-area');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('file-input').files = files;
+                handleFileUpload(document.getElementById('file-input'));
+            }
+        });
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
